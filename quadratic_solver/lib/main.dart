@@ -93,6 +93,8 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
   Color? _natureColor;
   String? _x1Text;
   String? _x2Text;
+  // Step-by-step hal dikhane ke liye list
+  List<String> _steps = [];
 
   @override
   void dispose() {
@@ -182,6 +184,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
         _natureColor = null;
         _x1Text = null;
         _x2Text = null;
+        _steps = [];
       }
     });
 
@@ -210,10 +213,29 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
     final double discriminant = (b * b) - (4 * a * c);
     final String dFormatted = _formatNumber(discriminant);
 
+    final double bSquared = b * b;
+    final double fourAC = 4 * a * c;
+    final double twoA = 2 * a;
+    final double negB = -b;
+
+    final String aStr = _formatNumber(a);
+    final String bStr = _formatNumber(b);
+    final String cStr = _formatNumber(c);
+    final String bSqStr = _formatNumber(bSquared);
+    final String fourAcStr = _formatNumber(fourAC);
+    final String twoAStr = _formatNumber(twoA);
+    final String negBStr = _formatNumber(negB);
+
     String nature;
     Color natureColor;
     String x1Value;
     String x2Value;
+
+    // Step-by-step solution ke liye steps tayyar karte hain
+    final List<String> steps = [
+      'Di gayi values: a = $aStr,  b = $bStr,  c = $cStr\nQuadratic Formula: x = (-b ± √(b² - 4ac)) / (2a)',
+      'Discriminant (D) nikalna:\nD = b² - 4ac\nD = ($bStr)² - 4($aStr)($cStr)\nD = $bSqStr - ($fourAcStr) = $dFormatted',
+    ];
 
     if (discriminant > 0) {
       // 2. Agar D > 0: do alag real roots
@@ -225,6 +247,17 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
       natureColor = const Color(0xFF16A34A); // Green
       x1Value = _formatNumber(x1);
       x2Value = _formatNumber(x2);
+
+      final String sqrtDStr = _formatNumber(rootD);
+      steps.add(
+        'Kyunke D > 0 hai, do alag real roots honge:\n'
+        'x = (-($bStr) ± √$dFormatted) / (2 × $aStr)\n'
+        'x = ($negBStr ± $sqrtDStr) / $twoAStr',
+      );
+      steps.add(
+        'x₁ = ($negBStr + $sqrtDStr) / $twoAStr = $x1Value\n'
+        'x₂ = ($negBStr - $sqrtDStr) / $twoAStr = $x2Value',
+      );
     } else if (discriminant == 0) {
       // 3. Agar D == 0: ek hi (repeated) real root
       final double x = -b / (2 * a);
@@ -234,6 +267,12 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
       natureColor = const Color(0xFFEA580C); // Orange
       x1Value = formattedX;
       x2Value = formattedX;
+
+      steps.add(
+        'Kyunke D = 0 hai, dono roots barabar (real) honge:\n'
+        'x = -b / (2a) = -($bStr) / (2 × $aStr)\n'
+        'x₁ = x₂ = $negBStr / $twoAStr = $formattedX',
+      );
     } else {
       // 4. Agar D < 0: imaginary (complex) roots
       final double realPart = -b / (2 * a);
@@ -241,11 +280,22 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
 
       final String p = _formatNumber(realPart);
       final String q = _formatNumber(imaginaryPart);
+      final String sqrtNegDStr = _formatNumber(sqrt(-discriminant));
 
       nature = 'Imaginary roots';
       natureColor = const Color(0xFFDC2626); // Red
       x1Value = '$p + ${q}i';
       x2Value = '$p - ${q}i';
+
+      steps.add(
+        'Kyunke D < 0 hai, roots imaginary (complex) honge:\n'
+        'x = (-($bStr) ± √($dFormatted)) / (2 × $aStr)\n'
+        'x = ($negBStr ± ${sqrtNegDStr}i) / $twoAStr',
+      );
+      steps.add(
+        'x₁ = $p + ${q}i\n'
+        'x₂ = $p - ${q}i',
+      );
     }
 
     setState(() {
@@ -254,6 +304,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
       _natureColor = natureColor;
       _x1Text = x1Value;
       _x2Text = x2Value;
+      _steps = steps;
     });
   }
 
@@ -273,6 +324,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
       _natureColor = null;
       _x1Text = null;
       _x2Text = null;
+      _steps = [];
     });
   }
 
@@ -859,6 +911,116 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
                                           ),
                                         ],
                                       ),
+
+                                      // 5. Expandable "Hal ka tareeqa" section
+                                      if (_steps.isNotEmpty) ...[
+                                        const SizedBox(height: 16),
+                                        Container(
+                                          decoration: BoxDecoration(
+                                            color: innerBoxColor,
+                                            borderRadius:
+                                                BorderRadius.circular(16),
+                                          ),
+                                          child: Theme(
+                                            // ExpansionTile ki default lines hatane ke liye
+                                            data: Theme.of(context).copyWith(
+                                              dividerColor: Colors.transparent,
+                                            ),
+                                            child: ExpansionTile(
+                                              tilePadding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 14,
+                                                vertical: 2,
+                                              ),
+                                              childrenPadding:
+                                                  const EdgeInsets.fromLTRB(
+                                                14,
+                                                0,
+                                                14,
+                                                14,
+                                              ),
+                                              leading: Icon(
+                                                Icons.menu_book_rounded,
+                                                color: accentColor,
+                                                size: 20,
+                                              ),
+                                              title: Text(
+                                                'Hal ka tareeqa',
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: titleTextColor,
+                                                ),
+                                              ),
+                                              iconColor: accentColor,
+                                              collapsedIconColor: accentColor,
+                                              children: [
+                                                for (int i = 0;
+                                                    i < _steps.length;
+                                                    i++)
+                                                  Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                      top: 10,
+                                                    ),
+                                                    child: Row(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        // Step number badge
+                                                        Container(
+                                                          width: 24,
+                                                          height: 24,
+                                                          alignment:
+                                                              Alignment.center,
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: accentColor
+                                                                .withValues(
+                                                              alpha: 0.16,
+                                                            ),
+                                                            shape:
+                                                                BoxShape.circle,
+                                                          ),
+                                                          child: Text(
+                                                            '${i + 1}',
+                                                            style: TextStyle(
+                                                              fontSize: 12,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .bold,
+                                                              color:
+                                                                  accentColor,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 10,
+                                                        ),
+                                                        // Step ki tafseel
+                                                        Expanded(
+                                                          child: Text(
+                                                            _steps[i],
+                                                            style: TextStyle(
+                                                              fontSize: 13.5,
+                                                              height: 1.5,
+                                                              color: isDark
+                                                                  ? Colors.grey
+                                                                      .shade200
+                                                                  : Colors
+                                                                      .black87,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),
