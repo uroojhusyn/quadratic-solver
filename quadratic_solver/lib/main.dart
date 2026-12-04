@@ -1,15 +1,30 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 // App yahan se start hoti hai
 void main() {
   runApp(const QuadraticSolverApp());
 }
 
-// Ye main app widget hai jo theme aur home screen set karta hai
-class QuadraticSolverApp extends StatelessWidget {
+// Ye main app widget hai jo light aur dark theme manage karta hai
+class QuadraticSolverApp extends StatefulWidget {
   const QuadraticSolverApp({super.key});
+
+  @override
+  State<QuadraticSolverApp> createState() => _QuadraticSolverAppState();
+}
+
+class _QuadraticSolverAppState extends State<QuadraticSolverApp> {
+  // Light aur Dark mode switch karne ke liye variable
+  bool _isDarkMode = false;
+
+  void _toggleTheme() {
+    setState(() {
+      _isDarkMode = !_isDarkMode;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -17,22 +32,45 @@ class QuadraticSolverApp extends StatelessWidget {
       title: 'Quadratic Solver',
       // Upar right corner se DEBUG banner hatane ke liye
       debugShowCheckedModeBanner: false,
-      // Material 3 aur purple/indigo theme set karne ke liye
+      themeMode: _isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      // Light theme: Material 3, indigo/purple seed aur halka lavender background
       theme: ThemeData(
         useMaterial3: true,
+        brightness: Brightness.light,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: Colors.indigo,
+          seedColor: const Color(0xFF5B4BDB),
+          brightness: Brightness.light,
         ),
-        scaffoldBackgroundColor: const Color(0xFFF5F6FA),
+        scaffoldBackgroundColor: const Color(0xFFF5F3FF),
       ),
-      home: const QuadraticSolverScreen(),
+      // Dark theme: background 0xFF121212
+      darkTheme: ThemeData(
+        useMaterial3: true,
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF5B4BDB),
+          brightness: Brightness.dark,
+        ),
+        scaffoldBackgroundColor: const Color(0xFF121212),
+      ),
+      home: QuadraticSolverScreen(
+        isDarkMode: _isDarkMode,
+        onToggleTheme: _toggleTheme,
+      ),
     );
   }
 }
 
-// Ye hamari main screen hai (StatefulWidget is liye ke aage result update karna hoga)
+// Ye hamari main screen hai
 class QuadraticSolverScreen extends StatefulWidget {
-  const QuadraticSolverScreen({super.key});
+  const QuadraticSolverScreen({
+    super.key,
+    required this.isDarkMode,
+    required this.onToggleTheme,
+  });
+
+  final bool isDarkMode;
+  final VoidCallback onToggleTheme;
 
   @override
   State<QuadraticSolverScreen> createState() => _QuadraticSolverScreenState();
@@ -44,7 +82,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
   final TextEditingController _bController = TextEditingController();
   final TextEditingController _cController = TextEditingController();
 
-  // Har field ke neeche error message dikhane ke liye variables (null matlab koi error nahi)
+  // Har field ke neeche error message dikhane ke liye variables
   String? _aError;
   String? _bError;
   String? _cError;
@@ -53,24 +91,61 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
   String? _discriminantText;
   String? _natureText;
   Color? _natureColor;
-  String? _rootsText;
+  String? _x1Text;
+  String? _x2Text;
 
   @override
   void dispose() {
-    // Jab screen band ho to memory bachane ke liye controllers dispose karte hain
+    // Screen band hone par memory bachane ke liye controllers dispose karte hain
     _aController.dispose();
     _bController.dispose();
     _cController.dispose();
     super.dispose();
   }
 
-  // Solve button dabane par input validation check karne wala function
+  // User ke likhne par equation ka live preview (maslan: 1x² - 5x + 6 = 0) banata hai
+  String _buildLiveEquationPreview() {
+    final String aRaw = _aController.text.trim();
+    final String bRaw = _bController.text.trim();
+    final String cRaw = _cController.text.trim();
+
+    final String aPart = aRaw.isEmpty ? 'ax²' : '${aRaw}x²';
+
+    String bPart;
+    if (bRaw.isEmpty) {
+      bPart = '+ bx';
+    } else if (bRaw.startsWith('-')) {
+      final String val = bRaw.substring(1).trim();
+      bPart = '- ${val.isEmpty ? 'b' : val}x';
+    } else if (bRaw.startsWith('+')) {
+      final String val = bRaw.substring(1).trim();
+      bPart = '+ ${val.isEmpty ? 'b' : val}x';
+    } else {
+      bPart = '+ ${bRaw}x';
+    }
+
+    String cPart;
+    if (cRaw.isEmpty) {
+      cPart = '+ c';
+    } else if (cRaw.startsWith('-')) {
+      final String val = cRaw.substring(1).trim();
+      cPart = '- ${val.isEmpty ? 'c' : val}';
+    } else if (cRaw.startsWith('+')) {
+      final String val = cRaw.substring(1).trim();
+      cPart = '+ ${val.isEmpty ? 'c' : val}';
+    } else {
+      cPart = '+ $cRaw';
+    }
+
+    return '$aPart $bPart $cPart = 0';
+  }
+
+  // Solve button dabane par keyboard band karna aur input validation check karna
   void _onSolvePressed() {
-    // Solve dabane par mobile/web keyboard band karne ke liye
+    // Solve dabane par keyboard band karne ke liye
     FocusScope.of(context).unfocus();
 
     // Text ko trim karke double.tryParse se number me convert karte hain
-    // Agar text khali ho ya ghalat ho (jaise "abc"), to tryParse null deta hai
     final double? a = double.tryParse(_aController.text.trim());
     final double? b = double.tryParse(_bController.text.trim());
     final double? c = double.tryParse(_cController.text.trim());
@@ -96,70 +171,71 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
       cError = 'Sahi number likhen';
     }
 
-    // Screen par error messages update karne ke liye setState call karte hain
+    // Screen par error messages update karte hain
     setState(() {
       _aError = aError;
       _bError = bError;
       _cError = cError;
-      // Agar validation fail ho to purana result hata dein
       if (aError != null || bError != null || cError != null) {
         _discriminantText = null;
         _natureText = null;
         _natureColor = null;
-        _rootsText = null;
+        _x1Text = null;
+        _x2Text = null;
       }
     });
 
-    // Agar kisi bhi field me error ho to calculation aage nahi chalegi
+    // Agar kisi field me error ho to calculation nahi chalegi
     if (aError != null || bError != null || cError != null) {
       return;
     }
 
-    // Sab inputs sahi hain, ab alag calculation function call karte hain
+    // Sab inputs sahi hain, ab calculation function call karte hain
     _solveQuadratic(a!, b!, c!);
   }
 
   // Number ko 4 decimal places tak round karne aur extra zeros hatane wala function
   String _formatNumber(double value) {
-    // 4 decimal places tak round karte hain
     String formatted = value.toStringAsFixed(4);
-    // Aakhir ke extra zeros aur agar zaroorat na ho to decimal point bhi hata dete hain
     formatted = formatted.replaceFirst(RegExp(r'\.?0+$'), '');
-    // Agar -0 ban jaye to usay sirf 0 dikhate hain
     if (formatted == '-0') {
       formatted = '0';
     }
     return formatted;
   }
 
-  // Quadratic equation solve karne ka alag function (a, b, c se D aur roots nikalta hai)
+  // Quadratic equation solve karne ka alag function (D aur x1, x2 nikalta hai)
   void _solveQuadratic(double a, double b, double c) {
-    // 1. Discriminant D = b^2 - 4ac nikalte hain
+    // 1. Discriminant D = b^2 - 4ac
     final double discriminant = (b * b) - (4 * a * c);
     final String dFormatted = _formatNumber(discriminant);
 
     String nature;
     Color natureColor;
-    String roots;
+    String x1Value;
+    String x2Value;
 
     if (discriminant > 0) {
-      // 2. Agar D > 0: do alag real roots honge
+      // 2. Agar D > 0: do alag real roots
       final double rootD = sqrt(discriminant);
       final double x1 = (-b + rootD) / (2 * a);
       final double x2 = (-b - rootD) / (2 * a);
 
       nature = 'Real aur alag roots';
-      natureColor = Colors.green.shade700;
-      roots = 'x₁ = ${_formatNumber(x1)}\nx₂ = ${_formatNumber(x2)}';
+      natureColor = const Color(0xFF16A34A); // Green
+      x1Value = _formatNumber(x1);
+      x2Value = _formatNumber(x2);
     } else if (discriminant == 0) {
-      // 3. Agar D == 0: ek hi repeated real root hoga
+      // 3. Agar D == 0: ek hi (repeated) real root
       final double x = -b / (2 * a);
+      final String formattedX = _formatNumber(x);
 
       nature = 'Real aur barabar roots';
-      natureColor = Colors.orange.shade800;
-      roots = 'x = ${_formatNumber(x)}';
+      natureColor = const Color(0xFFEA580C); // Orange
+      x1Value = formattedX;
+      x2Value = formattedX;
     } else {
-      // 4. Agar D < 0: roots imaginary (complex) honge: p + qi aur p - qi
+      // 4. Agar D < 0: imaginary (complex) roots
       final double realPart = -b / (2 * a);
       final double imaginaryPart = (sqrt(-discriminant) / (2 * a)).abs();
 
@@ -167,21 +243,23 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
       final String q = _formatNumber(imaginaryPart);
 
       nature = 'Imaginary roots';
-      natureColor = Colors.red.shade700;
-      roots = 'x₁ = $p + ${q}i\nx₂ = $p - ${q}i';
+      natureColor = const Color(0xFFDC2626); // Red
+      x1Value = '$p + ${q}i';
+      x2Value = '$p - ${q}i';
     }
 
-    // Screen par naya result dikhane ke liye state update karte hain
     setState(() {
       _discriminantText = dFormatted;
       _natureText = nature;
       _natureColor = natureColor;
-      _rootsText = roots;
+      _x1Text = x1Value;
+      _x2Text = x2Value;
     });
   }
 
-  // Clear button dabane par teeno fields, errors aur result saaf karne wala function
+  // Clear button dabane par fields, errors aur result saaf karne wala function
   void _onClearPressed() {
+    FocusScope.of(context).unfocus();
     _aController.clear();
     _bController.clear();
     _cController.clear();
@@ -193,301 +271,605 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
       _discriminantText = null;
       _natureText = null;
       _natureColor = null;
-      _rootsText = null;
+      _x1Text = null;
+      _x2Text = null;
     });
   }
 
-  // Ek helper method jo a, b, c ke liye ek jaisa TextField banata hai
+  // Result ko clipboard par copy karne wala function
+  void _copyResult() {
+    if (_discriminantText == null) return;
+    final String textToCopy =
+        'Equation: ${_buildLiveEquationPreview()}\n'
+        'Discriminant (D): $_discriminantText\n'
+        'Nature: $_natureText\n'
+        'x₁ = $_x1Text\n'
+        'x₂ = $_x2Text';
+    Clipboard.setData(ClipboardData(text: textToCopy));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('Result clipboard par copy ho gaya!'),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  // Modern filled style TextField helper (light aur dark mode dono ke mutabiq)
   Widget _buildCoefficientField({
     required TextEditingController controller,
-    required String label,
+    required String prefixSymbol,
     required String hint,
     String? errorText,
   }) {
+    final bool isDark = widget.isDarkMode;
+    final Color accentColor =
+        isDark ? const Color(0xFFA5B4FC) : const Color(0xFF5B4BDB);
+    final Color fieldFill =
+        isDark ? const Color(0xFF2A2A3D) : const Color(0xFFF5F3FF);
+
     return TextField(
       controller: controller,
-      // Number keyboard jisme decimal (.) aur minus (-) dono allow hon
+      // Live equation preview update karne ke liye
+      onChanged: (_) => setState(() {}),
       keyboardType: const TextInputType.numberWithOptions(
         decimal: true,
         signed: true,
       ),
+      style: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        color: isDark ? Colors.white : Colors.black87,
+      ),
       decoration: InputDecoration(
-        labelText: label,
         hintText: hint,
-        // Agar errorText null na ho to field ke neeche laal error dikhta hai
-        errorText: errorText,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+        hintStyle: TextStyle(
+          color: isDark ? Colors.grey.shade400 : Colors.grey.shade500,
+          fontWeight: FontWeight.normal,
         ),
+        errorText: errorText,
+        // Bara aur bold prefix label (a, b, c)
+        prefixIcon: Padding(
+          padding: const EdgeInsets.only(left: 16, right: 12),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                prefixSymbol,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: accentColor,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                height: 20,
+                width: 1.2,
+                color: isDark ? Colors.white24 : Colors.indigo.shade100,
+              ),
+            ],
+          ),
+        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 0, minHeight: 0),
         filled: true,
-        fillColor: const Color(0xFFF9F9FC),
+        fillColor: fieldFill,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        // Bina kali border ke rounded corners
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
+        ),
+        // Focus par indigo border
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(
+            color: accentColor,
+            width: 1.8,
+          ),
+        ),
+        // Galat input par laal border
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(
+            color: Color(0xFFDC2626),
+            width: 1.5,
+          ),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(
+            color: Color(0xFFDC2626),
+            width: 1.8,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // x1 aur x2 ke liye alag-alag modern root tile widget
+  Widget _buildRootTile({required String label, required String value}) {
+    final bool isDark = widget.isDarkMode;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF2A2A3D) : const Color(0xFFF5F3FF),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: (isDark ? const Color(0xFFA5B4FC) : const Color(0xFF5B4BDB))
+              .withValues(alpha: 0.2),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Tile ke upar chhota label (x₁ ya x₂)
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          // Root ki value bade bold font me
+          SelectableText(
+            value,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: isDark ? Colors.white : const Color(0xFF1E1B4B),
+            ),
+          ),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = widget.isDarkMode;
+    // Dark mode me cards 0xFF1E1E2C aur light mode me white
+    final Color cardColor = isDark ? const Color(0xFF1E1E2C) : Colors.white;
+    final Color innerBoxColor =
+        isDark ? const Color(0xFF2A2A3D) : const Color(0xFFF5F3FF);
+    final Color accentColor =
+        isDark ? const Color(0xFFA5B4FC) : const Color(0xFF5B4BDB);
+    final Color titleTextColor =
+        isDark ? Colors.white : const Color(0xFF1E1B4B);
+    final Color mutedTextColor =
+        isDark ? Colors.grey.shade400 : Colors.grey.shade600;
+
     return Scaffold(
-      // SingleChildScrollView taake keyboard khulne par screen overflow na ho
+      // SingleChildScrollView taake keyboard khulne par overflow na ho
       body: SingleChildScrollView(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // 1. Upar wala gradient header
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(24, 56, 24, 32),
-              decoration: const BoxDecoration(
-                // Indigo se purple ki taraf gradient
-                gradient: LinearGradient(
-                  colors: [
-                    Color(0xFF3F51B5), // Indigo
-                    Color(0xFF7E57C2), // Purple
-                  ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                // Neeche wale konay gol (rounded) karne ke liye
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(28),
-                  bottomRight: Radius.circular(28),
-                ),
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Header ka main title
-                  Text(
-                    'Quadratic Solver',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.bold,
+        child: Center(
+          // Web aur bari screens par content beech me (max width 500) rakhne ke liye
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 500),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 1. HEADER: Gradient header (indigo se purple), neeche gol kone
+                Container(
+                  padding: const EdgeInsets.fromLTRB(24, 52, 24, 28),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Color(0xFF5B4BDB), // Indigo
+                        Color(0xFF8B5CF6), // Purple
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.only(
+                      bottomLeft: Radius.circular(24),
+                      bottomRight: Radius.circular(24),
                     ),
                   ),
-                  SizedBox(height: 6),
-                  // Title ke neeche equation dikhane wala chhota text
-                  Text(
-                    'ax² + bx + c = 0',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 16,
-                      letterSpacing: 0.8,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // 2. Beech wala hissa: White Card aur Buttons
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // White Card jisme rounded corners aur halka shadow hai
-                  Card(
-                    color: Colors.white,
-                    elevation: 4,
-                    shadowColor: Colors.black26,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Card ke andar chhota sa heading
-                          const Text(
-                            'Coefficients Enter Karein',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.indigo,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-
-                          // 'a' ki value ke liye TextField
-                          _buildCoefficientField(
-                            controller: _aController,
-                            label: 'Value of a (x²)',
-                            hint: 'Maslan: 1, -2, 3.5',
-                            errorText: _aError,
-                          ),
-                          const SizedBox(height: 14),
-
-                          // 'b' ki value ke liye TextField
-                          _buildCoefficientField(
-                            controller: _bController,
-                            label: 'Value of b (x)',
-                            hint: 'Maslan: -5, 4, 0',
-                            errorText: _bError,
-                          ),
-                          const SizedBox(height: 14),
-
-                          // 'c' ki value ke liye TextField
-                          _buildCoefficientField(
-                            controller: _cController,
-                            label: 'Value of c (constant)',
-                            hint: 'Maslan: 6, -3, 2.5',
-                            errorText: _cError,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
-                  // 3. Card ke neeche Solve aur Clear buttons
-                  Row(
+                  child: Row(
                     children: [
-                      // Bara "Solve" button (zyada jagah lega)
-                      Expanded(
-                        flex: 2,
-                        child: ElevatedButton(
-                          // Button dabane par validation function chalega
-                          onPressed: _onSolvePressed,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.indigo,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            textStyle: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          child: const Text('Solve'),
+                      // White circle me chhota math icon
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.functions_rounded,
+                          color: Color(0xFF5B4BDB),
+                          size: 28,
                         ),
                       ),
-                      const SizedBox(width: 12),
-
-                      // "Clear" button
-                      Expanded(
-                        flex: 1,
-                        child: OutlinedButton(
-                          // Button dabane par fields aur errors saaf honge
-                          onPressed: _onClearPressed,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Colors.indigo,
-                            side: const BorderSide(color: Colors.indigo),
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                      const SizedBox(width: 16),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Bara title
+                            Text(
+                              'Quadratic Solver',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                            textStyle: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                            SizedBox(height: 4),
+                            // Superscript ² ke saath standard equation
+                            Text(
+                              'ax² + bx + c = 0',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 15,
+                                letterSpacing: 0.6,
+                              ),
                             ),
+                          ],
+                        ),
+                      ),
+                      // Light / Dark mode toggle button
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          shape: BoxShape.circle,
+                        ),
+                        child: IconButton(
+                          onPressed: widget.onToggleTheme,
+                          tooltip: isDark ? 'Light mode' : 'Dark mode',
+                          icon: Icon(
+                            isDark
+                                ? Icons.light_mode_rounded
+                                : Icons.dark_mode_rounded,
+                            color: Colors.white,
                           ),
-                          child: const Text('Clear'),
                         ),
                       ),
                     ],
                   ),
+                ),
 
-                  // 4. Result Card (AnimatedSwitcher ke saath halka animation, sirf Solve par dikhega)
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 350),
-                    transitionBuilder: (child, animation) {
-                      return FadeTransition(
-                        opacity: animation,
-                        child: ScaleTransition(
-                          scale: Tween<double>(begin: 0.95, end: 1.0)
-                              .animate(animation),
-                          child: child,
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // 2. INPUT CARD: White/Dark card, bara rounded corner, halka shadow
+                      Container(
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: isDark
+                                  ? Colors.black38
+                                  : const Color(0xFF5B4BDB)
+                                      .withValues(alpha: 0.08),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
                         ),
-                      );
-                    },
-                    child: _discriminantText == null
-                        ? const SizedBox.shrink(key: ValueKey('empty'))
-                        : Padding(
-                            key: ValueKey('$_discriminantText-$_rootsText'),
-                            padding: const EdgeInsets.only(top: 20),
-                            child: Card(
-                              color: Colors.white,
-                              elevation: 4,
-                              shadowColor: Colors.black26,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // Card ke upar equation ka live preview
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
                               ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(20),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Result',
-                                      style: TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.indigo,
-                                      ),
+                              decoration: BoxDecoration(
+                                color: innerBoxColor,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Column(
+                                children: [
+                                  Text(
+                                    'Equation Preview',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: mutedTextColor,
                                     ),
-                                    const Divider(height: 20),
-
-                                    // Discriminant ki value ek alag line me
-                                    Text(
-                                      'Discriminant (b² - 4ac) = $_discriminantText',
-                                      style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                        color: Colors.black87,
-                                      ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    _buildLiveEquationPreview(),
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: accentColor,
                                     ),
-                                    const SizedBox(height: 12),
-
-                                    // Rangeen chip/badge: green, orange, ya red
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: _natureColor!
-                                            .withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(
-                                          color: _natureColor!
-                                              .withValues(alpha: 0.45),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        _natureText!,
-                                        style: TextStyle(
-                                          color: _natureColor,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(height: 16),
-
-                                    // Neeche x1 aur x2 bade font me
-                                    Text(
-                                      _rootsText!,
-                                      style: const TextStyle(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.black87,
-                                        height: 1.5,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
                             ),
+                            const SizedBox(height: 18),
+
+                            // 'a' ki value ke liye TextField
+                            _buildCoefficientField(
+                              controller: _aController,
+                              prefixSymbol: 'a',
+                              hint: 'a ki value',
+                              errorText: _aError,
+                            ),
+                            const SizedBox(height: 14),
+
+                            // 'b' ki value ke liye TextField
+                            _buildCoefficientField(
+                              controller: _bController,
+                              prefixSymbol: 'b',
+                              hint: 'b ki value',
+                              errorText: _bError,
+                            ),
+                            const SizedBox(height: 14),
+
+                            // 'c' ki value ke liye TextField
+                            _buildCoefficientField(
+                              controller: _cController,
+                              prefixSymbol: 'c',
+                              hint: 'c ki value',
+                              errorText: _cError,
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 20),
+
+                      // 3. BUTTONS: Bara gradient Solve button (height 54) aur Clear button
+                      Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(16),
+                        child: Ink(
+                          height: 54,
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [
+                                Color(0xFF5B4BDB),
+                                Color(0xFF7C3AED),
+                              ],
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF5B4BDB)
+                                    .withValues(alpha: 0.3),
+                                blurRadius: 12,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
                           ),
+                          child: InkWell(
+                            onTap: _onSolvePressed,
+                            borderRadius: BorderRadius.circular(16),
+                            // Dabane par halka ripple/press effect
+                            splashColor: Colors.white24,
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  Icons.calculate_rounded,
+                                  color: Colors.white,
+                                ),
+                                SizedBox(width: 10),
+                                Text(
+                                  'Solve',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+
+                      // Clear outlined button
+                      OutlinedButton.icon(
+                        onPressed: _onClearPressed,
+                        icon: const Icon(Icons.refresh_rounded, size: 20),
+                        label: const Text('Clear'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: accentColor,
+                          side: BorderSide(
+                            color: accentColor.withValues(alpha: 0.4),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+
+                      // 4. RESULT CARD: Neeche se slide aur fade animation ke saath
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 350),
+                        transitionBuilder: (child, animation) {
+                          final slideAnimation = Tween<Offset>(
+                            begin: const Offset(0, 0.12),
+                            end: Offset.zero,
+                          ).animate(CurvedAnimation(
+                            parent: animation,
+                            curve: Curves.easeOutCubic,
+                          ));
+                          return FadeTransition(
+                            opacity: animation,
+                            child: SlideTransition(
+                              position: slideAnimation,
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: _discriminantText == null
+                            ? const SizedBox.shrink(key: ValueKey('empty'))
+                            : Padding(
+                                key: ValueKey(
+                                  '$_discriminantText-$_x1Text-$_x2Text',
+                                ),
+                                padding: const EdgeInsets.only(top: 22),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    color: cardColor,
+                                    borderRadius: BorderRadius.circular(20),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: isDark
+                                            ? Colors.black38
+                                            : const Color(0xFF5B4BDB)
+                                                .withValues(alpha: 0.08),
+                                        blurRadius: 20,
+                                        offset: const Offset(0, 8),
+                                      ),
+                                    ],
+                                  ),
+                                  padding: const EdgeInsets.all(20),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      // Result heading aur copy icon button
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            'Result',
+                                            style: TextStyle(
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.bold,
+                                              color: titleTextColor,
+                                            ),
+                                          ),
+                                          IconButton(
+                                            onPressed: _copyResult,
+                                            tooltip: 'Result copy karein',
+                                            icon: Icon(
+                                              Icons.copy_rounded,
+                                              size: 20,
+                                              color: accentColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 10),
+
+                                      // Discriminant ek alag rounded box me
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 12,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: innerBoxColor,
+                                          borderRadius:
+                                              BorderRadius.circular(14),
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Text(
+                                              'Discriminant (b² - 4ac)',
+                                              style: TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w500,
+                                                color: mutedTextColor,
+                                              ),
+                                            ),
+                                            Text(
+                                              _discriminantText!,
+                                              style: TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.bold,
+                                                color: accentColor,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(height: 14),
+
+                                      // Rangeen nature badge
+                                      Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 6,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: _natureColor!
+                                                .withValues(alpha: 0.12),
+                                            borderRadius:
+                                                BorderRadius.circular(20),
+                                            border: Border.all(
+                                              color: _natureColor!
+                                                  .withValues(alpha: 0.4),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            _natureText!,
+                                            style: TextStyle(
+                                              color: _natureColor,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 16),
+
+                                      // x1 aur x2 do alag tiles me
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: _buildRootTile(
+                                              label: 'x₁',
+                                              value: _x1Text!,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Expanded(
+                                            child: _buildRootTile(
+                                              label: 'x₂',
+                                              value: _x2Text!,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
