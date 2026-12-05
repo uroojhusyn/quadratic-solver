@@ -91,6 +91,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
   String? _discriminantText;
   String? _natureText;
   Color? _natureColor;
+  String? _combinedComplexText;
   String? _x1Text;
   String? _x2Text;
   // Step-by-step hal dikhane ke liye list
@@ -182,6 +183,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
         _discriminantText = null;
         _natureText = null;
         _natureColor = null;
+        _combinedComplexText = null;
         _x1Text = null;
         _x2Text = null;
         _steps = [];
@@ -207,6 +209,120 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
     return formatted;
   }
 
+  // Check karta hai ke number poora (integer) hai ya decimal
+  bool _isInteger(double value) => value == value.roundToDouble();
+
+  // Do numbers ka Greatest Common Divisor (GCD) nikalta hai
+  int _gcd(int x, int y) {
+    int a = x.abs();
+    int b = y.abs();
+    while (b != 0) {
+      final int temp = b;
+      b = a % b;
+      a = temp;
+    }
+    return a == 0 ? 1 : a;
+  }
+
+  // Fraction ko reduce karke string banata hai (denominator 1 ho to '/ 1' nahi likhta)
+  String _formatFraction(int num, int den) {
+    final int g = _gcd(num, den);
+    final int rn = num ~/ g;
+    final int rd = den ~/ g;
+    if (rd == 1) return '$rn';
+    return '$rn/$rd';
+  }
+
+  // Jab D < 0 aur a, b, c integers hon to imaginary roots ko radical (surd) form me banata hai
+  Map<String, String> _formatImaginaryRadical(int a, int b, int c) {
+    // 1. n = -D nikalo (kyunke D < 0 hai to n hamesha positive hoga)
+    final int n = -(b * b - 4 * a * c);
+
+    // 2. √n ko simplify karo: sab se bara perfect square k² dhoondo jo n ko divide kare
+    int k = 1;
+    int m = n;
+    for (int i = 2; i * i <= m; i++) {
+      while (m % (i * i) == 0) {
+        k *= i;
+        m ~/= (i * i);
+      }
+    }
+
+    // 3. Formula: x = (-b ± k·i·√m) / (2a)
+    int numReal = -b;
+    final int numImag = k;
+    int den = 2 * a;
+
+    // Agar 2a negative ho to sign numerator me le jao taake denominator positive rahe
+    if (den < 0) {
+      numReal = -numReal;
+      den = -den;
+    }
+
+    // 4. -b, k aur 2a ka GCD nikal kar fraction reduce karo
+    final int g = _gcd(_gcd(numReal, numImag), den);
+    final int p = numReal ~/ g;
+    final int q = numImag ~/ g;
+    final int d = den ~/ g;
+
+    // 5. Display rules ke mutabiq x, x1, x2 tayyar karo
+    if (m == 1) {
+      // m == 1 matlab √n poora number hai
+      final int gImag = _gcd(q, d);
+      final int qn = q ~/ gImag;
+      final int qd = d ~/ gImag;
+      final String imagStr =
+          qd == 1 ? (qn == 1 ? 'i' : '${qn}i') : '$qn/$qd i';
+
+      if (p == 0) {
+        return {
+          'combined': '',
+          'x1': imagStr,
+          'x2': '-$imagStr',
+          'simplifyNote': '√$n = $k (poora number)',
+        };
+      } else {
+        final String realStr = _formatFraction(p, d);
+        return {
+          'combined': '',
+          'x1': '$realStr + $imagStr',
+          'x2': '$realStr - $imagStr',
+          'simplifyNote': '√$n = $k (poora number)',
+        };
+      }
+    } else {
+      // m > 1: radical (surd) form
+      final String imagRadical = q == 1 ? 'i√$m' : '${q}i√$m';
+      final String simplifyStr = k == 1 ? '√$n' : '$k√$m';
+
+      if (p == 0) {
+        final String combined =
+            d == 1 ? 'x = ±$imagRadical' : 'x = ±$imagRadical / $d';
+        final String x1 = d == 1 ? imagRadical : '$imagRadical / $d';
+        final String x2 = d == 1 ? '-$imagRadical' : '-$imagRadical / $d';
+        return {
+          'combined': combined,
+          'x1': x1,
+          'x2': x2,
+          'simplifyNote': '√$n = $simplifyStr',
+        };
+      } else {
+        final String combined =
+            d == 1 ? 'x = $p ± $imagRadical' : 'x = ($p ± $imagRadical) / $d';
+        final String x1 =
+            d == 1 ? '$p + $imagRadical' : '($p + $imagRadical) / $d';
+        final String x2 =
+            d == 1 ? '$p - $imagRadical' : '($p - $imagRadical) / $d';
+        return {
+          'combined': combined,
+          'x1': x1,
+          'x2': x2,
+          'simplifyNote': '√$n = $simplifyStr',
+        };
+      }
+    }
+  }
+
   // Quadratic equation solve karne ka alag function (D aur x1, x2 nikalta hai)
   void _solveQuadratic(double a, double b, double c) {
     // 1. Discriminant D = b^2 - 4ac
@@ -228,6 +344,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
 
     String nature;
     Color natureColor;
+    String? combinedComplex = null;
     String x1Value;
     String x2Value;
 
@@ -274,34 +391,62 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
         'x₁ = x₂ = $negBStr / $twoAStr = $formattedX',
       );
     } else {
-      // 4. Agar D < 0: imaginary (complex) roots
-      final double realPart = -b / (2 * a);
-      final double imaginaryPart = (sqrt(-discriminant) / (2 * a)).abs();
-
-      final String p = _formatNumber(realPart);
-      final String q = _formatNumber(imaginaryPart);
-      final String sqrtNegDStr = _formatNumber(sqrt(-discriminant));
-
+      // 4. Agar D < 0: roots imaginary (complex) honge
       nature = 'Imaginary roots';
       natureColor = const Color(0xFFDC2626); // Red
-      x1Value = '$p + ${q}i';
-      x2Value = '$p - ${q}i';
 
-      steps.add(
-        'Kyunke D < 0 hai, roots imaginary (complex) honge:\n'
-        'x = (-($bStr) ± √($dFormatted)) / (2 × $aStr)\n'
-        'x = ($negBStr ± ${sqrtNegDStr}i) / $twoAStr',
-      );
-      steps.add(
-        'x₁ = $p + ${q}i\n'
-        'x₂ = $p - ${q}i',
-      );
+      // Agar a, b, c teeno poore numbers (integers) hain to radical form use karo
+      if (_isInteger(a) && _isInteger(b) && _isInteger(c)) {
+        final Map<String, String> radical = _formatImaginaryRadical(
+          a.round(),
+          b.round(),
+          c.round(),
+        );
+        final String combined = radical['combined'] ?? '';
+        combinedComplex = combined.isEmpty ? null : combined;
+        x1Value = radical['x1']!;
+        x2Value = radical['x2']!;
+
+        final String nStr = _formatNumber(-discriminant);
+        steps.add(
+          'Kyunke D < 0 hai, roots imaginary honge:\n'
+          'x = (-($bStr) ± i√$nStr) / (2 × $aStr)\n'
+          '${radical['simplifyNote']}',
+        );
+        steps.add(
+          combinedComplex != null
+              ? '$combinedComplex\nx₁ = $x1Value\nx₂ = $x2Value'
+              : 'x₁ = $x1Value\nx₂ = $x2Value',
+        );
+      } else {
+        // Agar kisi me decimal ho to purane decimal format par hi wapas chalo
+        final double realPart = -b / (2 * a);
+        final double imaginaryPart = (sqrt(-discriminant) / (2 * a)).abs();
+
+        final String p = _formatNumber(realPart);
+        final String q = _formatNumber(imaginaryPart);
+        final String sqrtNegDStr = _formatNumber(sqrt(-discriminant));
+
+        x1Value = '$p + ${q}i';
+        x2Value = '$p - ${q}i';
+
+        steps.add(
+          'Kyunke D < 0 hai, roots imaginary (complex) honge:\n'
+          'x = (-($bStr) ± √($dFormatted)) / (2 × $aStr)\n'
+          'x = ($negBStr ± ${sqrtNegDStr}i) / $twoAStr',
+        );
+        steps.add(
+          'x₁ = $p + ${q}i\n'
+          'x₂ = $p - ${q}i',
+        );
+      }
     }
 
     setState(() {
       _discriminantText = dFormatted;
       _natureText = nature;
       _natureColor = natureColor;
+      _combinedComplexText = combinedComplex;
       _x1Text = x1Value;
       _x2Text = x2Value;
       _steps = steps;
@@ -322,6 +467,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
       _discriminantText = null;
       _natureText = null;
       _natureColor = null;
+      _combinedComplexText = null;
       _x1Text = null;
       _x2Text = null;
       _steps = [];
@@ -331,10 +477,13 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
   // Result ko clipboard par copy karne wala function
   void _copyResult() {
     if (_discriminantText == null) return;
+    final String combinedLine =
+        _combinedComplexText != null ? '$_combinedComplexText\n' : '';
     final String textToCopy =
         'Equation: ${_buildLiveEquationPreview()}\n'
         'Discriminant (D): $_discriminantText\n'
         'Nature: $_natureText\n'
+        '$combinedLine'
         'x₁ = $_x1Text\n'
         'x₂ = $_x2Text';
     Clipboard.setData(ClipboardData(text: textToCopy));
@@ -892,6 +1041,31 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
                                         ),
                                       ),
                                       const SizedBox(height: 16),
+
+                                      // Agar radical form me combined line ho (m > 1) to ek line me dikhao
+                                      if (_combinedComplexText != null) ...[
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 12,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: innerBoxColor,
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                          ),
+                                          child: SelectableText(
+                                            _combinedComplexText!,
+                                            textAlign: TextAlign.center,
+                                            style: TextStyle(
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.bold,
+                                              color: accentColor,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                      ],
 
                                       // x1 aur x2 do alag tiles me
                                       Row(
