@@ -77,6 +77,10 @@ class QuadraticSolverScreen extends StatefulWidget {
 }
 
 class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
+  // Imaginary roots ke liye ek hi jagah rang define kiye hain (aage aasani se badalne ke liye)
+  static const Color imaginaryColor = Color(0xFF7E57C2);
+  static const Color imaginaryBgColor = Color(0xFFEDE7F6);
+
   // Teeno input fields (a, b, c) ka text read karne ke liye controllers
   final TextEditingController _aController = TextEditingController();
   final TextEditingController _bController = TextEditingController();
@@ -91,6 +95,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
   String? _discriminantText;
   String? _natureText;
   Color? _natureColor;
+  bool _isImaginary = false;
   String? _combinedComplexText;
   String? _x1Text;
   String? _x2Text;
@@ -183,6 +188,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
         _discriminantText = null;
         _natureText = null;
         _natureColor = null;
+        _isImaginary = false;
         _combinedComplexText = null;
         _x1Text = null;
         _x2Text = null;
@@ -344,6 +350,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
 
     String nature;
     Color natureColor;
+    bool isImaginary = false;
     String? combinedComplex = null;
     String x1Value;
     String x2Value;
@@ -391,9 +398,10 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
         'x₁ = x₂ = $negBStr / $twoAStr = $formattedX',
       );
     } else {
-      // 4. Agar D < 0: roots imaginary (complex) honge
+      // 4. Agar D < 0: roots imaginary (complex) honge, rang purple (imaginaryColor) hoga
       nature = 'Imaginary roots';
-      natureColor = const Color(0xFFDC2626); // Red
+      natureColor = imaginaryColor;
+      isImaginary = true;
 
       // Agar a, b, c teeno poore numbers (integers) hain to radical form use karo
       if (_isInteger(a) && _isInteger(b) && _isInteger(c)) {
@@ -446,6 +454,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
       _discriminantText = dFormatted;
       _natureText = nature;
       _natureColor = natureColor;
+      _isImaginary = isImaginary;
       _combinedComplexText = combinedComplex;
       _x1Text = x1Value;
       _x2Text = x2Value;
@@ -467,6 +476,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
       _discriminantText = null;
       _natureText = null;
       _natureColor = null;
+      _isImaginary = false;
       _combinedComplexText = null;
       _x1Text = null;
       _x2Text = null;
@@ -596,6 +606,14 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
   // x1 aur x2 ke liye alag-alag modern root tile widget
   Widget _buildRootTile({required String label, required String value}) {
     final bool isDark = widget.isDarkMode;
+    // Imaginary roots hone par purple rang aur border use karte hain
+    final Color tileBorderColor = _isImaginary
+        ? imaginaryColor.withValues(alpha: 0.45)
+        : (isDark ? const Color(0xFFA5B4FC) : const Color(0xFF5B4BDB))
+            .withValues(alpha: 0.2);
+    final Color valueColor = _isImaginary
+        ? imaginaryColor
+        : (isDark ? Colors.white : const Color(0xFF1E1B4B));
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -603,8 +621,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
         color: isDark ? const Color(0xFF2A2A3D) : const Color(0xFFF5F3FF),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: (isDark ? const Color(0xFFA5B4FC) : const Color(0xFF5B4BDB))
-              .withValues(alpha: 0.2),
+          color: tileBorderColor,
         ),
       ),
       child: Column(
@@ -626,7 +643,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : const Color(0xFF1E1B4B),
+              color: valueColor,
             ),
           ),
         ],
@@ -1012,7 +1029,7 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
                                       ),
                                       const SizedBox(height: 14),
 
-                                      // Rangeen nature badge
+                                      // Rangeen nature badge (imaginary hone par halka purple background aur gehra purple text/border)
                                       Align(
                                         alignment: Alignment.centerLeft,
                                         child: Container(
@@ -1021,13 +1038,20 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
                                             vertical: 6,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: _natureColor!
-                                                .withValues(alpha: 0.12),
+                                            color: _isImaginary
+                                                ? (isDark
+                                                    ? imaginaryColor
+                                                        .withValues(alpha: 0.18)
+                                                    : imaginaryBgColor)
+                                                : _natureColor!
+                                                    .withValues(alpha: 0.12),
                                             borderRadius:
                                                 BorderRadius.circular(20),
                                             border: Border.all(
-                                              color: _natureColor!
-                                                  .withValues(alpha: 0.4),
+                                              color: _isImaginary
+                                                  ? imaginaryColor
+                                                  : _natureColor!
+                                                      .withValues(alpha: 0.4),
                                             ),
                                           ),
                                           child: Text(
@@ -1060,7 +1084,9 @@ class _QuadraticSolverScreenState extends State<QuadraticSolverScreen> {
                                             style: TextStyle(
                                               fontSize: 18,
                                               fontWeight: FontWeight.bold,
-                                              color: accentColor,
+                                              color: _isImaginary
+                                                  ? imaginaryColor
+                                                  : accentColor,
                                             ),
                                           ),
                                         ),
